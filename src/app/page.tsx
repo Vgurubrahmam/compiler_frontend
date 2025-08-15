@@ -1,103 +1,242 @@
-import Image from "next/image";
+"use client"
+import React, { useEffect, useState } from "react";
+import { ModeToggle } from "@/components/mode-toggle";
+import dynamic from "next/dynamic";
+const MonacoEditor = dynamic(
+  () => import("react-monaco-editor").then((mod) => mod.default),
+  { ssr: false }
+);
 
+
+import {
+  ResizableHandle,
+  ResizablePanel,
+  ResizablePanelGroup,
+} from "@/components/ui/resizable"
+import { ChevronDown, Play, RotateCcw, Save, Settings2 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { Button } from "@/components/ui/button";
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const [selectedlang, setSelectedlang] = useState("python")
+  const [fontsize, setFontSize] = useState(16)
+  const languages = ["python", "Java", "C++", "C"]
+  const [code, setCode] = useState(`print("Become the programmer you're meant to be!")`)
+  const [stdin, setStdin] = useState("")
+  const [output, setOutput] = useState("")
+  const [isRunning, setRunning] = useState(false)
+  async function runCode() {
+    if (!selectedlang) {
+      setOutput("Please select a language.")
+      return
+    }
+    setRunning(true)
+    setOutput("Running....")
+    try {
+      const res = await fetch("https://compiler-backend-1inw.onrender.com/runcode", { // Ensure Express.js backend URL
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code, stdin, language: selectedlang
+        })
+      })
+      const data = await res.json()
+      if (data.run?.output) setOutput(data.run.output.trim())
+      else if (data.run?.stderr) setOutput(data.run.stderr.trim())
+      else setOutput(JSON.stringify(data, null, 2))
+    } catch (error: unknown) {
+     
+      
+      
+    }
+    setRunning(false)
+  }
+  function resetCode() {
+    setCode("")
+    setStdin("")
+    setOutput("")
+  }
+ useEffect(() => {
+    if (typeof window !== "undefined" && selectedlang) {
+      const savedCode = localStorage.getItem(`code_${selectedlang}`);
+      if (savedCode) setCode(savedCode);
+    }
+  }, [selectedlang]);
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
+  // Save last code per language in localStorage whenever code changes
+  useEffect(() => {
+    if (typeof window !== "undefined" && selectedlang) {
+      localStorage.setItem(`code_${selectedlang}`, code);
+    }
+  }, [code, selectedlang]);
+  return (
+    <div className="flex flex-col justify-center items-center  w-screen h-screen p-3 overflow-hidden">
+      <ResizablePanelGroup
+        direction="horizontal"
+        className=" rounded-lg border-2 flex-col md:flex-row"
+      >
+        <ResizablePanel defaultSize={50} className="w-full">
+          <div className="flex flex-col h-full items-center justify-between  p-0">
+
+            <div className="flex gap-3  p-4 justify-end rounded w-full flex-wrap">
+              <Button variant="outline" className="cursor-pointer" ><Save /></Button>
+              <div>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline"><Settings2 /></Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent className="w-56 p-2">
+                    <DropdownMenuRadioGroup className="flex flex-col items-center m-1 gap-4">
+                      <ModeToggle />
+                      {/* Font size controls */}
+                      <div className="flex flex-col items-center gap-4 mb-4">
+
+
+                        <input
+                          type="range"
+                          min="8"
+                          max="40"
+                          value={fontsize}
+                          onChange={(e) => setFontSize(Number(e.target.value))}
+                          className="w-48 accent-blue-500"
+                        />
+
+
+                        <span className="text-sm">Font Size: {fontsize}px</span>
+                      </div>
+
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+
+              <div>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline">
+                      {selectedlang || "Select..."} <ChevronDown />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent className="w-30">
+
+
+                    <DropdownMenuRadioGroup value={selectedlang} onValueChange={setSelectedlang}>
+                      {languages.map((lang) => (
+
+                        <DropdownMenuRadioItem key={lang} value={lang}>
+                          {lang}
+                        </DropdownMenuRadioItem>
+                      ))}
+
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+
+            </div>
+            {/* code palyground */}
+            <MonacoEditor
+              width="100%"
+              height="100%"
+              language={selectedlang.toLowerCase()}
+              value={code}
+              theme="vs-dark"
+
+              options={{
+                readOnly: false,
+                fontSize: fontsize,
+                lineNumbers: "on",
+                fontFamily: "roboto",
+                minimap: { enabled: true },
+                wordWrap: "on",
+                formatOnType: true,
+                formatOnPaste: true,
+                autoIndent: "full",
+                tabSize: 4,
+                insertSpaces: true,
+                automaticLayout: true,
+                renderWhitespace: "boundary",
+                suggestOnTriggerCharacters: true,
+                quickSuggestions: true,
+                folding: true
+              }}
+              // editorDidMount={(editor)=>{
+              //   editor.addCommand(
+              //     monaco.KeyMod.CtrlCmd | 191,
+              //     ()=>{
+              //       editor.getAction("editor.action.commentLine")?.run()
+              //     }
+              //   )
+              // }}
+              onChange={(val) => setCode(val || "")}
             />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
-        </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+
+
+
+
+            <div className="flex gap-3 bg-gray-700 p-4 justify-end rounded w-full flex-wrap">
+              <button onClick={resetCode} className="border border-white text-white-600 bg-transparent text-white font-medium py-1 px-4 rounded flex items-center gap-2 cursor-pointer ">
+                <RotateCcw />
+                Reset Code</button>
+              <button onClick={runCode} disabled={isRunning} className="border border-blue-600 bg-blue-600 hover:bg-none cursor-pointer  text-white font-medium py-1.5 px-4 rounded flex items-center gap-2">
+                <Play />
+
+                {isRunning ? "Running..." : "Run Code"}</button>
+            </div>
+          </div>
+        </ResizablePanel>
+        <ResizableHandle className="" />
+        <ResizablePanel defaultSize={50} className="">
+          <h1 className="font-semibold mt-5 ml-5">  INPUT</h1>
+          <ResizablePanelGroup direction="vertical">
+            <ResizablePanel defaultSize={25}>
+              <div className="flex h-full w-full p-3">
+                <textarea
+                  className="w-full h-full border p-2  rounded bg-[#1E1E1E] text-white"
+                  placeholder="Enter input here (stdin)"
+                  value={stdin}
+                  onChange={(e) => setStdin(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      const currentLineEmpty = stdin.split("\n").pop()?.trim() === ""
+                      if (currentLineEmpty) {
+
+                        e.preventDefault()
+                        runCode()
+                      }
+                    }
+                  }}
+                />
+              </div>
+            </ResizablePanel>
+            <ResizableHandle />
+            <h1 className="font-semibold mt-5 ml-5"> OUTPUT</h1>
+            <ResizablePanel defaultSize={50}>
+              <div className="flex h-full w-full p-3">
+
+                <pre className="w-full h-full border p-2 rounded bg-[#1E1E1E] text-green-400 overflow-auto">
+                  {output}
+                </pre>
+              </div>
+            </ResizablePanel>
+          </ResizablePanelGroup>
+        </ResizablePanel>
+      </ResizablePanelGroup>
     </div>
+
+
+
   );
 }
+
+
+
+
+
+
+
